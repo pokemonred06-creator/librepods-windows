@@ -20,7 +20,7 @@ AirpodsTrayApp::Enums::AirPodsModel getModelName(quint16 modelId)
         {0x1420, AirPodsModel::AirPodsPro2Lightning},
         {0x2420, AirPodsModel::AirPodsPro2USBC},
         {0x2720, AirPodsModel::AirPodsPro2USBC},
-        {0x2027, AirPodsModel::AirPodsPro2USBC}
+        {0x2027, AirPodsModel::AirPodsPro3}
     };
 
     return modelMap.value(modelId, AirPodsModel::AirPodsPro2USBC);

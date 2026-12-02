@@ -35,7 +35,8 @@ namespace AirpodsTrayApp
             AirPods4,
             AirPods4ANC,
             AirPods5,
-            AirPods5WCC
+            AirPods5WCC,
+            AirPodsPro3
         };
         Q_ENUM_NS(AirPodsModel)
 
@@ -57,9 +58,9 @@ namespace AirpodsTrayApp
                 {"A3047", AirPodsModel::AirPodsPro2USBC},
                 {"A3048", AirPodsModel::AirPodsPro2USBC},
                 {"A3049", AirPodsModel::AirPodsPro2USBC},
-                {"A3063", AirPodsModel::AirPodsPro2USBC},
-                {"A3064", AirPodsModel::AirPodsPro2USBC},
-                {"A3065", AirPodsModel::AirPodsPro2USBC},
+                {"A3063", AirPodsModel::AirPodsPro3},
+                {"A3064", AirPodsModel::AirPodsPro3},
+                {"A3065", AirPodsModel::AirPodsPro3},
                 {"A2968", AirPodsModel::AirPodsPro2USBC},
                 {"A2931", AirPodsModel::AirPodsPro2Lightning},
                 {"A2699", AirPodsModel::AirPodsPro2Lightning},
@@ -80,7 +81,10 @@ namespace AirpodsTrayApp
             if (modelNumberMap.contains(modelNumber)) {
                 return modelNumberMap.value(modelNumber);
             }
-            if (modelNumber.startsWith("A306") || modelNumber.startsWith("A304") || modelNumber.startsWith("A269") || modelNumber.startsWith("A208")) {
+            if (modelNumber.startsWith("A306")) {
+                return AirPodsModel::AirPodsPro3;
+            }
+            if (modelNumber.startsWith("A304") || modelNumber.startsWith("A269") || modelNumber.startsWith("A208")) {
                 return AirPodsModel::AirPodsPro2USBC;
             }
             return AirPodsModel::Unknown;
@@ -98,6 +102,7 @@ namespace AirpodsTrayApp
                 case AirPodsModel::AirPodsPro: return "AirPods Pro (1st gen)";
                 case AirPodsModel::AirPodsPro2Lightning: return "AirPods Pro 2 (Lightning)";
                 case AirPodsModel::AirPodsPro2USBC: return "AirPods Pro 2 (USB-C)";
+                case AirPodsModel::AirPodsPro3: return "AirPods Pro 3";
                 case AirPodsModel::AirPodsMaxLightning: return "AirPods Max (Lightning)";
                 case AirPodsModel::AirPodsMaxUSBC: return "AirPods Max (USB-C)";
                 default: return "AirPods Pro";
@@ -120,6 +125,7 @@ namespace AirpodsTrayApp
                 case AirPodsModel::AirPodsPro:
                 case AirPodsModel::AirPodsPro2Lightning:
                 case AirPodsModel::AirPodsPro2USBC:
+                case AirPodsModel::AirPodsPro3:
                     return {"podpro.png", "podpro_case.png"};
                 case AirPodsModel::AirPodsMaxLightning:
                 case AirPodsModel::AirPodsMaxUSBC:
