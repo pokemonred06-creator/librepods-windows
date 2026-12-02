@@ -109,34 +109,6 @@ This document provides a structured, high-level technical overview of all develo
   - Provided automated build script build_driver.cmd and developer documentation README.md.
   - Documented WHQL Attestation Signing path to eliminate Windows Test Signing mode requirements.
 
-### Milestone 11: Windows Media Playback Control & Disconnection Auto-Pause
-- **Problem**: When disconnecting AirPods (switching to phone, placing in case, or Bluetooth disconnect) or removing earbuds, media playback continued playing out loud through computer speakers.
-- **Root Cause**: Windows media playback control was stubbed out in the original port (`LOG_DEBUG("Media playback pause not fully implemented on Windows yet")`), `PlayerStatusWatcher` was a D-Bus no-op returning empty strings, and `onDeviceDisconnected` never triggered a media pause event.
-- **Solution**:
-  - Implemented WASAPI active audio session detection (`IAudioSessionManager2` / `IAudioSessionEnumerator`) in [`WindowsAudioController::isAudioPlaying()`](file:///C:/Users/RED/.gemini/antigravity/scratch/librepod/windows/media/windowsaudiocontroller.cpp) to accurately detect when apps (Spotify, YouTube, VLC, browser) are actively rendering audio.
-  - Implemented native Windows media playback control via `VK_MEDIA_PLAY_PAUSE` keystroke simulation (`SendInput`) in [`MediaController::pause()`](file:///C:/Users/RED/.gemini/antigravity/scratch/librepod/windows/media/mediacontroller.cpp) and `play()`.
-  - Added disconnect event hooks in [`onDeviceDisconnected()`](file:///C:/Users/RED/.gemini/antigravity/scratch/librepod/windows/main.cpp) and [`closeMagicAap()`](file:///C:/Users/RED/.gemini/antigravity/scratch/librepod/windows/main.cpp) so that when AirPods disconnect while media is playing, playback is paused instantly.
-  - Connected `handleEarDetection()` so removing earbuds pauses playback and putting them back in resumes playback if previously paused by LibrePods.
-
-### Milestone 12: Comprehensive Bug Hunt & System Hardening
-- **Goal**: Audit the entire Windows codebase for out-of-bounds memory accesses, GUI freezing issues, packet parser gaps, and thread safety bugs.
-- **Bugs Uncovered & Fixed**:
-  1. **BLE Manufacturer Data Buffer Underflow (`blemanager.cpp`)**: Fixed out-of-bounds access where Proximity Pairing packets shorter than 27 bytes could crash the beacon parser when slicing `data.mid(data.size() - 16)` or indexing byte 10. Required `data.size() >= 27`.
-  2. **Overlapped I/O UI Freezing (`main.cpp`)**: Replaced blocking `GetOverlappedResult(..., TRUE)` on the main GUI thread with a 300ms `WaitForSingleObject` timeout and `CancelIoEx` fallback for both `writePacketToSocket` and `writeMagicAapRaw`. Prevents indefinite GUI freezes if Bluetooth communication drops mid-write.
-  3. **Battery Packet Parsing Drop (`main.cpp`)**: Fixed packet parser that strictly required packet size to be 22 or 12 bytes. 2-component AirPods battery status packets (17 bytes) were silently dropped. Relaxed condition to `data.size() >= 7 && data.startsWith(AirPodsPackets::Parse::BATTERY_STATUS)` matching `Battery::parsePacket`.
-  4. **Magic Pairing & Cross-Device Relay Broken on Windows (`main.cpp`)**:
-     - `initiateMagicPairing()` evaluated `!socket || !socket->isOpen()`, permanently failing because Windows uses `m_hMagicAap`. Updated to `!areAirpodsConnected()`.
-     - `handlePhonePacket()` attempted direct socket writes and invoked Linux-only `bluetoothctl`. Replaced with `writePacketToSocket` and `closeMagicAap()`, enabling proper cross-device handoff.
-  5. **Spatial Audio Tracker Signal Emission in Destructor (`spatialaudiotracker.hpp`)**: Guarded `~SpatialAudioTracker()` by stopping watchdog timers, closing UDP socket, and calling `disconnect()` to prevent undefined behavior and use-after-free during teardown.
-  6. **Ear Detection Packet Buffer Bounds Underflow (`eardetection.hpp`)**: `EarDetection::parseData()` checked `data.size() < 2` but accessed `data[6]` and `data[7]`. Raised minimum bound to `data.size() < 8` preventing potential out-of-bounds reads.
-  7. **Single-Pod Secondary Battery Stale State (`battery.hpp`)**: When only one pod was present in the battery packet, `secondaryPod` retained stale state. Now reliably sets opposite pod as secondary.
-  8. **Tray Icon Battery Parsing Crash Protection (`trayiconmanager.cpp`)**: Protected `updateIconFromBattery()` against indexing out-of-bounds when parsing non-standard or error battery strings.
-  9. **Bluetooth Socket Memory Leaks & Destructor Safety (`main.cpp`)**: Cleaned up unparented `QBluetoothSocket` instances on disconnect and app exit using safe `deleteLater()` rather than leaking memory or unparented raw deletes.
-  10. **COM Apartment Unbalancing (`windowsaudiocontroller.cpp`)**: Fixed unbalanced `CoUninitialize()` when `CoInitializeEx()` returned `RPC_E_CHANGED_MODE` by tracking `m_comInitialized`.
-  11. **Conversational Awareness on Windows (`mediacontroller.cpp` & `windowsaudiocontroller.cpp`)**: Implemented `getDefaultSinkFriendlyName()` to accurately identify AirPods as the active Windows default output, enabling auto-volume reduction and restoration during speech.
-  12. **Window Message Dangling Pointer (`windowssleepmonitor.cpp`)**: Cleared `GWLP_USERDATA` to `0` prior to `DestroyWindow()` in `~WindowsSleepMonitor()` to prevent trailing window messages from accessing half-destructed memory.
-  13. **iOS-Style Quick Return Auto-Resume Window (`mediacontroller.cpp`)**: Implemented a 15-second auto-resume timer matching iOS behavior. When earbuds are taken out, media pauses immediately and a 15-second countdown starts. If earbuds are placed back in the ear within 15 seconds, playback resumes automatically. If left out longer than 15 seconds (or placed into the case), the window expires and requires manual playback resumption. Media controls now utilize extended key codes with scan codes (`KEYEVENTF_EXTENDEDKEY`).
-
 ---
 
 ## 4. Building and Running
